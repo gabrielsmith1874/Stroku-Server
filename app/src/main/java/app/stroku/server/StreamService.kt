@@ -9,10 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 import app.stroku.server.server.StreamServer
+import app.stroku.server.stream.pickLanAddress
 import app.stroku.server.torrent.TorrentEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.net.Inet4Address
+import java.net.NetworkInterface
 
 data class ServerState(
     val running: Boolean = false,
@@ -121,10 +123,18 @@ class StreamService : Service() {
         val stateFlow: StateFlow<ServerState> get() = state
 
         /** The phone's IPv4 address on the current network, or null without one. */
+        // Not the active network: with a VPN on, that is the VPN, whose address
+        // the Roku cannot reach. Take the Wi-Fi (or Ethernet) network's own.
+        @Suppress("DEPRECATION")
         fun wifiAddress(context: Context): String? {
             val cm = context.getSystemService(ConnectivityManager::class.java)
-            val props = cm.getLinkProperties(cm.activeNetwork) ?: return null
-            return props.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
+            val lan = cm.allNetworks.filter { network ->
+                val caps = cm.getNetworkCapabilities(network)
+                caps != null && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                    (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+            }
+            return lan.firstNotNullOfOrNull { network -> cm.getLinkProperties(network)?.let { props -> pickLanAddress(props.linkAddresses.map { it.address }) } }
+                ?: pickLanAddress(NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp }.flatMap { it.inetAddresses.toList() })
         }
     }
 }

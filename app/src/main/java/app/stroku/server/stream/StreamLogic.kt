@@ -67,3 +67,13 @@ fun mimeFor(path: String): String = when (path.substringAfterLast('.').lowercase
     "ts", "m2ts" -> "video/mp2t"
     else -> "application/octet-stream"
 }
+
+/**
+ * The address a Roku on the same Wi-Fi can reach: a private LAN IPv4 (10/8,
+ * 172.16/12, 192.168/16) first, since a VPN (Tailscale's 100.64/10, for one)
+ * also hands the phone an IPv4 the Roku cannot route to.
+ */
+fun pickLanAddress(addresses: List<java.net.InetAddress>): String? {
+    val v4 = addresses.filterIsInstance<java.net.Inet4Address>().filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+    return (v4.firstOrNull { it.isSiteLocalAddress } ?: v4.firstOrNull())?.hostAddress
+}
