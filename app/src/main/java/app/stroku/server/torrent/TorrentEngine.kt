@@ -2,6 +2,7 @@ package app.stroku.server.torrent
 
 import app.stroku.server.stream.TorrentFile
 import app.stroku.server.stream.pickFile
+import app.stroku.server.stream.warmPieces
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SessionParams
@@ -21,16 +22,53 @@ class ActiveTorrent(val infoHash: String, val info: TorrentInfo, val handle: Tor
     @Volatile var fileIdx: Int = -1
         private set
 
+    /** Pieces the player needs first for the selected file (see warmPieces). */
+    @Volatile var warm: List<Int> = emptyList()
+        private set
+
     fun select(requested: Int): Int {
         val idx = pickFile(files, requested)
         if (idx != fileIdx) {
             handle.prioritizeFiles(Array(files.size) { if (it == idx) Priority.DEFAULT else Priority.IGNORE })
             fileIdx = idx
+            warm = warmPieces(info.files().fileOffset(idx), files[idx].size, info.pieceLength(), HEAD_BYTES, TAIL_BYTES)
+            warm.forEachIndexed { i, p -> handle.setPieceDeadline(p, 500 + i * 100) }
         }
         return idx
     }
 
+    fun stats(): StreamStats {
+        val status = handle.status()
+        val done = warm.count { handle.havePiece(it) }
+        return StreamStats(
+            state = if (warm.isNotEmpty() && done == warm.size) "ready" else "buffering",
+            name = name,
+            peers = status.numPeers(),
+            downloadBps = status.downloadRate().toLong(),
+            warmPercent = if (warm.isEmpty()) 0 else done * 100 / warm.size,
+        )
+    }
+
+    companion object {
+        const val HEAD_BYTES = 8L * 1024 * 1024
+        const val TAIL_BYTES = 4L * 1024 * 1024
+    }
+
     fun fileOnDisk(idx: Int) = File(dir, info.files().filePath(idx))
+}
+
+/** What /stats.json reports. state: metadata (finding the torrent), buffering, ready, error. */
+data class StreamStats(
+    val state: String,
+    val name: String = "",
+    val peers: Int = 0,
+    val downloadBps: Long = 0,
+    val warmPercent: Int = 0,
+    val error: String = "",
+) {
+    fun toJson(): String = org.json.JSONObject()
+        .put("state", state).put("name", name).put("peers", peers).put("downloadBps", downloadBps)
+        .put("warmPercent", warmPercent).put("error", error).toString()
 }
 
 /**
@@ -69,6 +107,31 @@ class TorrentEngine(private val cacheDir: File) {
         s.download(info, dir, null, none, null, TorrentFlags.SEQUENTIAL_DOWNLOAD)
         val handle = s.find(info.infoHash()) ?: throw IOException("libtorrent did not add the torrent")
         return ActiveTorrent(infoHash, info, handle, dir).also { current = it }
+    }
+
+    @Volatile private var opening: String? = null
+    @Volatile private var failed: Pair<String, String>? = null
+
+    /**
+     * Starts [infoHash] in the background if needed and reports how ready it is,
+     * without blocking: the Roku polls this before opening its player.
+     */
+    fun prepare(infoHash: String, trackers: List<String>, fileIdx: Int): StreamStats {
+        current?.takeIf { it.infoHash == infoHash }?.let { it.select(fileIdx); return it.stats() }
+        failed?.takeIf { it.first == infoHash }?.let { failed = null; return StreamStats("error", error = it.second) }
+        if (opening != infoHash) {
+            opening = infoHash
+            Thread {
+                try {
+                    open(infoHash, trackers).select(fileIdx)
+                } catch (e: Exception) {
+                    failed = infoHash to (e.message ?: "Could not start the torrent")
+                } finally {
+                    if (opening == infoHash) opening = null
+                }
+            }.start()
+        }
+        return StreamStats("metadata")
     }
 
     @Synchronized

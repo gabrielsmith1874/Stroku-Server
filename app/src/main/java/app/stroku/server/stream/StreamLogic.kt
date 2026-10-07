@@ -8,6 +8,8 @@ sealed interface Route {
     data class Stream(val infoHash: String, val fileIdx: Int, val trackers: List<String>) : Route
     /** GET /status: lets the Roku app check the server is this app and reachable. */
     data object Status : Route
+    /** GET /{infoHash}/{fileIdx}/stats.json: how ready the file is to play (Stremio uses the same path). */
+    data class Stats(val infoHash: String, val fileIdx: Int, val trackers: List<String>) : Route
     data object NotFound : Route
 }
 
@@ -16,9 +18,14 @@ private val hashRe = Regex("^[0-9a-fA-F]{40}$")
 fun parseRoute(path: String, query: Map<String, List<String>>): Route {
     if (path == "/status") return Route.Status
     val parts = path.trim('/').split('/')
-    if (parts.size != 2 || !hashRe.matches(parts[0])) return Route.NotFound
+    if (parts.size !in 2..3 || !hashRe.matches(parts[0])) return Route.NotFound
     val idx = parts[1].toIntOrNull() ?: return Route.NotFound
-    return Route.Stream(parts[0].lowercase(), idx, query["tr"].orEmpty())
+    val trackers = query["tr"].orEmpty()
+    return when {
+        parts.size == 2 -> Route.Stream(parts[0].lowercase(), idx, trackers)
+        parts[2] == "stats.json" -> Route.Stats(parts[0].lowercase(), idx, trackers)
+        else -> Route.NotFound
+    }
 }
 
 data class ByteRange(val start: Long, val end: Long) {
@@ -76,4 +83,16 @@ fun mimeFor(path: String): String = when (path.substringAfterLast('.').lowercase
 fun pickLanAddress(addresses: List<java.net.InetAddress>): String? {
     val v4 = addresses.filterIsInstance<java.net.Inet4Address>().filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
     return (v4.firstOrNull { it.isSiteLocalAddress } ?: v4.firstOrNull())?.hostAddress
+}
+
+/**
+ * Pieces a player needs before it starts: the first [headBytes] of the file
+ * and the last [tailBytes], where MP4 and MKV often keep their index. Fetched
+ * first so the Roku does not time out while a new torrent finds peers.
+ */
+fun warmPieces(fileOffset: Long, fileSize: Long, pieceLength: Int, headBytes: Long, tailBytes: Long): List<Int> {
+    val last = fileSize - 1
+    val head = pieceSpan(fileOffset, 0, minOf(headBytes, fileSize) - 1, pieceLength)
+    val tail = pieceSpan(fileOffset, maxOf(0, fileSize - tailBytes), last, pieceLength)
+    return (head + tail).distinct().sorted()
 }

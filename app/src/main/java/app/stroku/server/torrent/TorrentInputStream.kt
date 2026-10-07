@@ -30,7 +30,16 @@ class TorrentInputStream(
         return if (read(one, 0, 1) == -1) -1 else one[0].toInt() and 0xff
     }
 
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
+    // NanoHTTPD drops errors raised while it sends a body; log them so a stalled
+    // stream can be diagnosed with adb logcat -s StrokuServer.
+    override fun read(b: ByteArray, off: Int, len: Int): Int = try {
+        readPiece(b, off, len)
+    } catch (e: Exception) {
+        if (!closed) android.util.Log.w("StrokuServer", "read at $position failed", e)
+        throw e
+    }
+
+    private fun readPiece(b: ByteArray, off: Int, len: Int): Int {
         if (closed) throw IOException("closed")
         if (position > end) return -1
         val piece = pieceAt(fileOffset, position, pieceLength)

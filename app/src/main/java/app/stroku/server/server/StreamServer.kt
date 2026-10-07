@@ -12,7 +12,8 @@ import java.io.ByteArrayInputStream
 
 /**
  * HTTP side of the app on [PORT]: GET/HEAD /{infoHash}/{fileIdx} streams a file
- * with Range support, GET /status identifies the server to the Roku app.
+ * with Range support, GET /{infoHash}/{fileIdx}/stats.json starts the torrent and
+ * reports when it is ready to play, GET /status identifies the server to the Roku app.
  */
 class StreamServer(private val engine: TorrentEngine, private val onRequest: (String) -> Unit) : NanoHTTPD(PORT) {
 
@@ -23,6 +24,10 @@ class StreamServer(private val engine: TorrentEngine, private val onRequest: (St
                 Route.Status -> json("""{"app":"stroku-server","version":"${BuildConfig.VERSION_NAME}"}""")
                 Route.NotFound -> plain(Response.Status.NOT_FOUND, "Not found")
                 is Route.Stream -> stream(session, route)
+                is Route.Stats -> engine.prepare(route.infoHash, route.trackers, route.fileIdx).let { stats ->
+                    if (stats.name.isNotEmpty()) onRequest(stats.name)
+                    json(stats.toJson())
+                }
             }
         } catch (e: Exception) {
             plain(Response.Status.INTERNAL_ERROR, e.message ?: "Stream failed")
