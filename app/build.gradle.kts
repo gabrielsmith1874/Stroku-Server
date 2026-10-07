@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
 }
 
+// Release signing reads keystore.properties (never committed); see README.md.
+val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
+    java.util.Properties().apply { file.inputStream().use { load(it) } }
+}
+
 android {
     namespace = "app.stroku.server"
     compileSdk = 36
@@ -14,10 +19,21 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        if (keystoreProps != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the key described in RELEASE.md; debug builds use the debug key.
+            // Without keystore.properties a release build is debug-signed (local testing only).
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
