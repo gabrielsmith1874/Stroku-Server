@@ -1,10 +1,12 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
 // Release signing reads keystore.properties (never committed); see README.md.
 val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
-    java.util.Properties().apply { file.inputStream().use { load(it) } }
+    Properties().apply { file.inputStream().use { load(it) } }
 }
 
 android {
