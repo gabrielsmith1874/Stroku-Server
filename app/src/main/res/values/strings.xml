@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stroku Server</string>
+    <string name="intro">Lets Stroku on your Roku play torrent streams without a debrid service. Your phone downloads the video and passes it to the Roku over Wi-Fi.\n\nReal-Debrid is still the recommended way to use Stroku: it is faster, plays more files, and keeps your phone free. Use this app only if you do not have it.</string>
+    <string name="status_running">Server running</string>
+    <string name="status_stopped">Server stopped</string>
+    <string name="start">Start server</string>
+    <string name="stop">Stop server</string>
+    <string name="connect_title">Connect your Roku</string>
+    <string name="connect_body">Open Stroku on your Roku first, then find it here.</string>
+    <string name="find_rokus">Find Rokus on this Wi-Fi</string>
+    <string name="searching">Searching…</string>
+    <string name="no_rokus">No Roku found. Check the phone and the Roku are on the same Wi-Fi, and that Stroku is open on the Roku.</string>
+    <string name="pick_roku">Send this server to Stroku on:</string>
+    <string name="send_to_roku">Send</string>
+    <string name="paired">Sent to %1$s. In Stroku, torrent streams now show as “via phone”.</string>
+    <string name="connect_manual">No luck? In Stroku on the Roku, open Settings › Player › Phone streaming and type the address above.</string>
+    <string name="now_streaming">NOW STREAMING</string>
+    <string name="now_stats">%1$d%% downloaded · %2$.1f MB/s · %3$d peers</string>
+    <string name="footer">Keep the phone on the same Wi-Fi as the Roku and plugged in while you watch. Downloaded data is deleted when you stop the server. You are responsible for what you stream.</string>
+    <string name="channel_name">Streaming server</string>
+    <string name="notification_title">Stroku Server is running</string>
+</resources>

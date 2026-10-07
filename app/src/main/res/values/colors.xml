@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stroku palette (StrokuNative2 design/tokens.json). -->
+<resources>
+    <color name="bg">#0B0A14</color>
+    <color name="surface">#15131F</color>
+    <color name="border">#2A2638</color>
+    <color name="text">#F4F3F8</color>
+    <color name="text_muted">#A6A2B8</color>
+    <color name="accent">#A259FF</color>
+</resources>
