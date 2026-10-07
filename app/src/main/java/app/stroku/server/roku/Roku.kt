@@ -57,4 +57,7 @@ fun pairWithRoku(ip: String, serverUrl: String): String? = runCatching {
     conn.outputStream.use { it.write("server=${URLEncoder.encode(serverUrl, "UTF-8")}".toByteArray()) }
     if (conn.responseCode in 200..299) null
     else "Stroku answered ${conn.responseCode}. Open Stroku on the Roku and try again."
-}.getOrElse { "Stroku is not open on that Roku (port 8324 did not answer). Open Stroku and try again." }
+}.getOrElse { e ->
+    if (e is java.net.ConnectException || e is java.net.SocketTimeoutException) "Stroku is not open on that Roku (port 8324 did not answer). Open Stroku and try again."
+    else "Could not reach the Roku: ${e.message}"
+}

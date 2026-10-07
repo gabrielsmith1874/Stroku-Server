@@ -13,8 +13,10 @@
     <string name="no_rokus">No Roku found. Check the phone and the Roku are on the same Wi-Fi, and that Stroku is open on the Roku.</string>
     <string name="pick_roku">Send this server to Stroku on:</string>
     <string name="send_to_roku">Send</string>
-    <string name="paired">Sent to %1$s. In Stroku, torrent streams now show as “via phone”.</string>
-    <string name="connect_manual">No luck? In Stroku on the Roku, open Settings › Player › Phone streaming and type the address above.</string>
+    <string name="paired">Sent to %1$s. In Stroku, torrent results now play and are marked Phone.</string>
+    <string name="connect_manual">No luck? Type the Roku IP address below (Roku Settings › Network › About), or in Stroku on the Roku open Settings › Player › Phone streaming and type the address above.</string>
+    <string name="roku_ip_hint">Roku IP, e.g. 192.168.1.30</string>
+    <string name="start_first">Start the server first.</string>
     <string name="now_streaming">NOW STREAMING</string>
     <string name="now_stats">%1$d%% downloaded · %2$.1f MB/s · %3$d peers</string>
     <string name="footer">Keep the phone on the same Wi-Fi as the Roku and plugged in while you watch. Downloaded data is deleted when you stop the server. You are responsible for what you stream.</string>

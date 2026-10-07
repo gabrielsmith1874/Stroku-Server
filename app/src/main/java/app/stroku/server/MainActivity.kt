@@ -42,6 +42,10 @@ class MainActivity : AppCompatActivity() {
             if (running) startService(intent.setAction(StreamService.ACTION_STOP)) else startForegroundService(intent)
         }
         ui.findRokus.setOnClickListener { findRokus() }
+        ui.sendIp.setOnClickListener {
+            val ip = ui.rokuIp.text.toString().trim()
+            if (ip.isNotEmpty()) send(ip, ip)
+        }
 
         lifecycleScope.launch {
             StreamService.stateFlow.collect { render(it) }
@@ -81,13 +85,19 @@ class MainActivity : AppCompatActivity() {
         val row = ItemRokuBinding.inflate(LayoutInflater.from(this), ui.rokuList, true)
         row.name.text = device.name
         row.ip.text = device.ip
-        row.send.setOnClickListener {
-            val url = StreamService.stateFlow.value.url
-            lifecycleScope.launch {
-                val error = withContext(Dispatchers.IO) { pairWithRoku(device.ip, url) }
-                val text = error ?: getString(R.string.paired, device.name)
-                Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
-            }
+        row.send.setOnClickListener { send(device.ip, device.name) }
+    }
+
+    private fun send(ip: String, name: String) {
+        val state = StreamService.stateFlow.value
+        if (!state.running) {
+            Toast.makeText(this, R.string.start_first, Toast.LENGTH_LONG).show()
+            return
+        }
+        lifecycleScope.launch {
+            val error = withContext(Dispatchers.IO) { pairWithRoku(ip, state.url) }
+            val text = error ?: getString(R.string.paired, name)
+            Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show()
         }
     }
 }
